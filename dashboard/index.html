@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Commerce Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 p-4 md:p-8 font-sans antialiased">
+
+<div class="max-w-6xl mx-auto">
+    <!-- Шапка дашборду -->
+    <header class="mb-8 border-b border-slate-800 pb-5">
+        <h1 class="text-3xl font-bold tracking-tight text-white mb-1">📊 E-commerce Sales Analytics</h1>
+        <p class="text-slate-400 text-sm">Інтерактивний дашборд аналітики продажів (PostgreSQL + Chart.js)</p>
+    </header>
+
+    <!-- Сітка графіків -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <!-- 1. Топ-10 товарів -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700/60 shadow-lg flex flex-col h-96">
+            <h2 class="text-lg font-semibold text-white mb-4">Топ-10 товарів за кількістю продажів</h2>
+            <div class="relative flex-1 w-full min-h-0">
+                <canvas id="soldChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 2. Топ-5 країн -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700/60 shadow-lg flex flex-col h-96">
+            <h2 class="text-lg font-semibold text-white mb-4">Топ-5 країн за виручкою (без UK)</h2>
+            <div class="relative flex-1 w-full min-h-0">
+                <canvas id="countriesChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 3. Клієнти -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700/60 shadow-lg flex flex-col h-96">
+            <h2 class="text-lg font-semibold text-white mb-4">Топ-5 постійних покупців (за замовленнями)</h2>
+            <div class="relative flex-1 w-full min-h-0">
+                <canvas id="topCustomersChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 4. Динаміка AOV -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700/60 shadow-lg flex flex-col h-96">
+            <h2 class="text-lg font-semibold text-white mb-4">Динаміка середнього чека (AOV, $)</h2>
+            <div class="relative flex-1 w-full min-h-0">
+                <canvas id="aovChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 5. Щомісячна динаміка (Розтягнуто на 2 колонки) -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700/60 shadow-lg flex flex-col h-96 md:col-span-2">
+            <h2 class="text-lg font-semibold text-white mb-4">Щомісячна динаміка виручки та замовлень</h2>
+            <div class="relative flex-1 w-full min-h-0">
+                <canvas id="monthlyDynamicsChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // Загальні стилі для осей та сіток Chart.js
+    const commonChartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { labels: { color: '#e2e8f0' } }
+        }
+    };
+
+    // 1. ТОП-10 ТОВАРІВ (Sold Chart)
+    const rawLabels = [
+        "PAPER CRAFT , LITTLE BIRDIE",
+        "MEDIUM CERAMIC TOP STORAGE JAR",
+        "WORLD WAR 2 GLIDERS ASSTD DESIGNS",
+        "JUMBO BAG RED RETROSPOT",
+        "WHITE HANGING HEART T-LIGHT HOLDER",
+        "ASSORTED COLOUR BIRD ORNAMENT",
+        "PACK OF 72 RETROSPOT CAKE CASES",
+        "POPCORN HOLDER",
+        "RABBIT NIGHT LIGHT",
+        "MINI PAINT SET VINTAGE "
+    ];
+    const shortLabels = rawLabels.map(label => label.length > 20 ? label.substring(0, 18) + '...' : label);
+
+    new Chart(document.getElementById('soldChart'), {
+        type: 'bar',
+        data: {
+            labels: shortLabels,
+            datasets: [{
+                label: "Продано (шт)",
+                data: [80995, 77916, 54415, 46181, 36725, 35362, 33693, 30931, 27202, 26076],
+                backgroundColor: '#10b981',
+                borderRadius: 4
+            }]
+        },
+        options: {
+            ...commonChartOptions,
+            indexAxis: 'y',
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: (context) => rawLabels[context[0].dataIndex]
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+                y: { grid: { display: false }, ticks: { color: '#e2e8f0', font: { size: 11 } } }
+            }
+        }
+    });
+
+    // 2. ТОП-5 КРАЇН (Countries Chart)
+    new Chart(document.getElementById('countriesChart'), {
+        type: 'bar',
+        data: {
+            labels: ['Netherlands', 'EIRE', 'Germany', 'France', 'Australia'],
+            datasets: [{
+                label: 'Виручка ($)',
+                data: [285446.11, 263276.82, 221698.21, 196712.84, 137077.27],
+                backgroundColor: '#3b82f6',
+                borderRadius: 4
+            }]
+        },
+        options: {
+            ...commonChartOptions,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+                y: {
+                    grid: { color: '#334155' },
+                    ticks: {
+                        color: '#94a3b8',
+                        callback: value => '$' + (value / 1000) + 'k'
+                    }
+                }
+            }
+        }
+    });
+
+    // 3. ПОСТІЙНІ КЛІЄНТИ (Top Customers Chart)
+    new Chart(document.getElementById('topCustomersChart'), {
+        type: 'bar',
+        data: {
+            labels: ['ID: 12748', 'ID: 14911', 'ID: 17841', 'ID: 13089', 'ID: 14606'],
+            datasets: [{
+                label: 'Замовлень (шт)',
+                data: [209, 201, 124, 97, 93],
+                backgroundColor: '#8b5cf6',
+                borderRadius: 4
+            }]
+        },
+        options: {
+            ...commonChartOptions,
+            indexAxis: 'y',
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        afterLabel: function(context) {
+                            const totalSpent = [33719.73, 143825.06, 40991.57, 58825.83, 12156.65];
+                            const amount = totalSpent[context.dataIndex].toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+                            return `Витрачено загалом: ${amount}`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+                y: { grid: { display: false }, ticks: { color: '#e2e8f0', font: { weight: 'bold' } } }
+            }
+        }
+    });
+
+    // 4. СЕРЕДНІЙ ЧЕК AOV (AOV Chart)
+    const monthsList = ['Груд 10', 'Січ 11', 'Лют 11', 'Бер 11', 'Квіт 11', 'Трав 11', 'Черв 11', 'Лип 11', 'Серп 11', 'Вер 11', 'Жовт 11', 'Лист 11', 'Груд 11'];
+    // Наприклад, значення AOV (monthly_revenue / total_orders)
+    const aovValues = [409.08, 576.95, 448.48, 450.80, 408.35, 436.40, 474.67, 450.86, 504.17, 542.93, 538.79, 437.27, 666.06];
+
+    new Chart(document.getElementById('aovChart'), {
+        type: 'line',
+        data: {
+            labels: monthsList,
+            datasets: [{
+                label: 'AOV ($)',
+                data: aovValues,
+                borderColor: '#f59e0b', // Бурштиновий колір
+                backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3
+            }]
+        },
+        options: {
+            ...commonChartOptions,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                y: {
+                    grid: { color: '#334155' },
+                    ticks: { color: '#94a3b8', callback: value => '$' + value }
+                }
+            }
+        }
+    });
+
+    // 5. ЩОМІСЯЧНА ДИНАМІКА (Monthly Dynamics Chart)
+    new Chart(document.getElementById('monthlyDynamicsChart'), {
+        data: {
+            labels: monthsList,
+            datasets: [
+                {
+                    type: 'line',
+                    label: 'Виручка ($)',
+                    data: [572713.89, 569445.04, 447137.35, 595500.76, 469200.36, 678594.56, 661213.69, 600091.01, 645343.90, 952838.38, 1039318.79, 1161817.38, 518192.79],
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.08)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3,
+                    yAxisID: 'yRevenue',
+                    pointRadius: 3
+                },
+                {
+                    type: 'bar',
+                    label: 'Замовлень (шт)',
+                    data: [1400, 987, 997, 1321, 1149, 1555, 1393, 1331, 1280, 1755, 1929, 2657, 778],
+                    backgroundColor: '#10b981',
+                    borderRadius: 4,
+                    yAxisID: 'yOrders',
+                    barPercentage: 0.5
+                }
+            ]
+        },
+        options: {
+            ...commonChartOptions,
+            plugins: {
+                legend: { position: 'top', labels: { color: '#e2e8f0' } },
+                tooltip: {
+                    mode: 'index',
+                    intersect: false,
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.dataset.label || '';
+                            if (label) { label += ': '; }
+                            if (context.dataset.type === 'line') {
+                                label += '$' + context.raw.toLocaleString();
+                            } else {
+                                label += context.raw.toLocaleString() + ' шт';
+                            }
+                            return label;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+                yRevenue: {
+                    type: 'linear',
+                    position: 'left',
+                    title: { display: true, text: 'Виручка, $', color: '#3b82f6' },
+                    grid: { color: '#334155' },
+                    ticks: { color: '#3b82f6', callback: value => '$' + (value / 1000) + 'k' }
+                },
+                yOrders: {
+                    type: 'linear',
+                    position: 'right',
+                    title: { display: true, text: 'Замовлення, шт', color: '#10b981' },
+                    grid: { display: false },
+                    ticks: { color: '#10b981' }
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
